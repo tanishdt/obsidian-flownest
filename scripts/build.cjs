@@ -1,0 +1,12 @@
+'use strict';
+const {join} = require('node:path');
+const {readFileSync,writeFileSync,copyFileSync} = require('node:fs');
+const root=join(__dirname,'..');
+const file=(...n)=>join(root,...n);
+const adapter=readFileSync(file('adapter','main-source.js'),'utf8');
+const ui=readFileSync(file('ui','editor.js'),'utf8');
+const marker="require('../ui/editor.js')";
+if(adapter.split(marker).length!==2)throw new Error('FlowNest build expects a single editor module import.');
+const embedded='(function(){const module={exports:{}};\n'+ui+'\nreturn module.exports;})();';
+writeFileSync(file('main.js'),adapter.replace(marker,()=>embedded.slice(0,-1)));
+copyFileSync(file('ui','styles.css'),file('styles.css'));

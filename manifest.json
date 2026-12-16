@@ -1,0 +1,10 @@
+{
+  "id": "flownest",
+  "name": "FlowNest",
+  "version": "0.1.0",
+  "minAppVersion": "1.6.0",
+  "description": "Build, style, and edit flowcharts visually inside Markdown notes and Canvas text cards.",
+  "author": "Tanish Vijay",
+  "authorUrl": "https://tanish.digital/",
+  "isDesktopOnly": false
+}

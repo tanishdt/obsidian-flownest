@@ -1,0 +1,29 @@
+name: Publish FlowNest 0.1.0
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/publish-flow-nest-0.1.0.yml']
+permissions:
+  contents: read
+jobs:
+  publish:
+    if: github.repository == 'tanishdt/obsidian-flownest'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Build and validate the plugin
+        run: |
+          node scripts/build.cjs
+          node --check main.js
+          node --test adapter/*.test.cjs
+          node -e 'const m=require("./manifest.json"); if(m.id!=="flownest"||m.name!=="FlowNest"||m.version!=="0.1.0")process.exit(1)'
+          test -s styles.css
+      - name: Publish the three BRAT install files
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view 0.1.0 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh release create 0.1.0 main.js manifest.json styles.css --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title 'FlowNest 0.1.0' --latest --notes 'Visual flowcharts inside Markdown notes and Canvas cards. Draw and style boxes and arrows, resize the frame, and copy, duplicate, or delete whole flowcharts.'
