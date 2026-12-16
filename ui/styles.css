@@ -197,3 +197,14 @@
 .vfc-editor .vfc-edge:focus-visible .vfc-edge-hit {
   stroke:color-mix(in srgb,var(--vfc-accent) 32%,transparent);
 }
+
+/* Frame tools stay visible in preview, even in short Canvas cards. */
+.vfc-frame-settings { flex-basis: 100%; }
+.vfc-editor button.vfc-frame-grip {
+  z-index: 5; width: 30px; min-width: 30px; height: 30px; min-height: 30px;
+  background: var(--background-primary, #fff); border-radius: 6px 0 0 0;
+}
+.vfc-frame-grip::before { bottom: 5px; right: 5px; width: 17px; height: 17px; }
+.visual-flowchart-actions button.vfc-edit-action {
+  background:var(--interactive-accent,#345fa4);color:var(--text-on-accent,#fff);
+}

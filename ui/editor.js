@@ -14,7 +14,7 @@ function makeId(prefix, scope) {
   return id;
 }
 
-function mountFlowchart(host, chart, {save, editable = true} = {}) {
+function mountFlowchart(host, chart, {save, editable = true, frameEditable = editable} = {}) {
   const d = host.ownerDocument;
   let state = clone(chart), committed = clone(state), destroyed = false, saving = false, failed = false;
   let selection = null, connect = false, pan = false, drag = null, draftPath, selectedLinkFrom = null;
@@ -79,7 +79,7 @@ function mountFlowchart(host, chart, {save, editable = true} = {}) {
   }
 
   async function persist() {
-    if (destroyed || saving || !editable || typeof save !== 'function') return;
+    if (destroyed || saving || !(editable||frameEditable) || typeof save !== 'function') return;
     failed=false; retryButton.hidden=true;
     if (same(state,committed)) { notice('Saved'); return; }
     saving=true;
@@ -99,8 +99,8 @@ function mountFlowchart(host, chart, {save, editable = true} = {}) {
     } finally { saving=false; }
   }
 
-  function change(update, keepInspector = false) {
-    if (!editable || destroyed) return false;
+  function change(update, keepInspector = false, frameOnly = false) {
+    if (!(frameOnly?frameEditable:editable) || destroyed) return false;
     const prev=clone(state);
     update(state);
     if (same(prev,state)) return false;
@@ -199,11 +199,11 @@ function mountFlowchart(host, chart, {save, editable = true} = {}) {
     if (frameWidthField !== d.activeElement && frameWidthField) frameWidthField.value=String(state.width??(root.offsetWidth||240));
     if (frameHeightField !== d.activeElement && frameHeightField) frameHeightField.value=String(state.height??(viewport.offsetHeight||230));
   }
-  if (editable) {
-    const settings=html('div','vfc-frame-settings',footer);
-    frameWidthField=numberField(settings,'Frame width',240,1600,v=>change(s=>{s.width=v;}));
-    frameHeightField=numberField(settings,'Frame height',180,900,v=>change(s=>{s.height=v;}));
-    const grip=button(root,'',()=>{},'Drag to resize the flowchart frame');
+  if (frameEditable) {
+    const settings=html('div','vfc-frame-settings',bar);
+    frameWidthField=numberField(settings,'Frame width',240,1600,v=>change(s=>{s.width=v;},false,true));
+    frameHeightField=numberField(settings,'Frame height',180,900,v=>change(s=>{s.height=v;},false,true));
+    const grip=button(viewport,'',()=>{},'Drag to resize the flowchart frame');
     grip.classList.add('vfc-frame-grip');
     grip.setAttribute('aria-label','Resize flowchart frame');
     grip.addEventListener('keydown',event=>{
@@ -214,17 +214,20 @@ function mountFlowchart(host, chart, {save, editable = true} = {}) {
       change(s=>{
         if(delta[0])s.width=clamp((s.width??root.offsetWidth)+delta[0]*step,240,1600);
         if(delta[1])s.height=clamp((s.height??viewport.offsetHeight)+delta[1]*step,180,900);
-      });
+      },false,true);
     });
     grip.addEventListener('pointerdown',event=>{
       if (event.button!==0 || frameDrag || destroyed) return;
-      event.preventDefault();
-      frameDrag={pointer:event.pointerId,x:event.clientX,y:event.clientY,w:root.offsetWidth,h:viewport.offsetHeight};
+      event.preventDefault();event.stopPropagation();
+      const rect=root.getBoundingClientRect();
+      const zoomX=rect.width/(root.offsetWidth||rect.width)||1;
+      const zoomY=rect.height/(root.offsetHeight||rect.height)||1;
+      frameDrag={pointer:event.pointerId,x:event.clientX,y:event.clientY,w:root.offsetWidth,h:viewport.offsetHeight,zoomX,zoomY};
       grip.setPointerCapture?.(event.pointerId);
     });
     grip.addEventListener('pointermove',event=>{
       if (frameDrag?.pointer!==event.pointerId) return;
-      const dx=event.clientX-frameDrag.x,dy=event.clientY-frameDrag.y;
+      const dx=(event.clientX-frameDrag.x)/frameDrag.zoomX,dy=(event.clientY-frameDrag.y)/frameDrag.zoomY;
       if (!frameDrag.preview && Math.hypot(dx,dy)<4) return;
       frameDrag.preview={width:clamp(Math.round(frameDrag.w+dx),240,1600),height:clamp(Math.round(frameDrag.h+dy),180,900)};
       frameStyle(frameDrag.preview.width,frameDrag.preview.height);
@@ -233,7 +236,7 @@ function mountFlowchart(host, chart, {save, editable = true} = {}) {
       if (frameDrag?.pointer!==event.pointerId) return;
       const preview=frameDrag.preview;frameDrag=null;
       if (grip.hasPointerCapture?.(event.pointerId)) grip.releasePointerCapture(event.pointerId);
-      if (cancel || !preview || !change(s=>Object.assign(s,preview))) syncFrame();
+      if (cancel || !preview || !change(s=>Object.assign(s,preview),false,true)) syncFrame();
     };
     grip.addEventListener('pointerup',event=>frameEnd(event));
     grip.addEventListener('pointercancel',event=>frameEnd(event,true));

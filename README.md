@@ -49,7 +49,7 @@
 3. Leave the card’s raw text editor so the chart can render. Choose **Edit** inside the card.
 4. Use the same box, arrow, styling, and frame controls. Resize the outer Canvas card separately if you want it to show more space.
 
-A Canvas **text card** stores its own Markdown. If you’d rather keep the diagram in a separate `.md` file, add that Markdown note to the Canvas as a file card. When a nested preview can’t safely identify its source, it stays read-only; open the original Markdown note to edit it.
+A Canvas **text card** stores its own Markdown. If you’d rather keep the diagram in a separate `.md` file, add that Markdown note to the Canvas as a file card. FlowNest edits the original Markdown for a verified file card or an explicitly linked note. If a nested preview can’t safely identify its source, it stays read-only and Edit opens the source note when available.
 
 ![FlowNest inside a narrow Canvas-card layout, with an arrow selected for styling](docs/images/flownest-canvas.png)
 
@@ -68,7 +68,7 @@ Within **Edit** mode, **Delete selected item** removes just the selected box or 
 
 Select a box to open its inspector. It has a text field, fill/outline/text colors, line thickness and style, and individual width/height controls. Select an arrow to change its label, color, width, or dash pattern. **Reset appearance** restores the default style for that selected item without wiping its text.
 
-To change how much space a chart occupies, use **Frame width** and **Frame height**, or drag its lower-right triangle. The width setting is capped by the space available in the note or card. **Fit** changes what you see in the frame, not the saved box dimensions.
+To change how much space a chart occupies, use **Frame width** and **Frame height**, or drag its lower-right triangle. The width and height fields and corner grip are visible in the rendered preview when FlowNest can identify the source. The width is capped by the space available in the note or card. **Fit** changes what you see in the frame, not the saved box dimensions.
 
 ## Data and compatibility
 
