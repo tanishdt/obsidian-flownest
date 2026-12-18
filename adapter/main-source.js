@@ -33,6 +33,7 @@ function opt(out, value, fields) {
     const v = value[name];
     if (type === 'text') out[name] = str(v,4096);
     else if (type === 'number') out[name] = metric(v,0,100);
+    else if (type === 'font-size') out[name] = metric(v,8,72);
     else if (typeof v !== 'string' || !(type === 'color' ? COLOR : STYLE).test(v)) throw Error('Invalid flowchart style.');
     else out[name] = v;
   }
@@ -42,8 +43,8 @@ function checkChart(c) {
   object(c,['v','id','nodes','edges','width','height']);
   if (c.v !== 1 || !Array.isArray(c.nodes) || !Array.isArray(c.edges) || c.nodes.length > 500 || c.edges.length > 1000) throw Error('Unsupported flowchart data or size.');
   const chartId=id(c.id), nodesSeen=new Set(), edgesSeen=new Set();
-  const nopt={shape:'style',fill:'color',stroke:'color',strokeWidth:'number',strokeStyle:'style',textColor:'color'};
-  const eopt={label:'text',color:'color',width:'number',style:'style'};
+  const nopt={shape:'style',fill:'color',stroke:'color',strokeWidth:'number',strokeStyle:'style',textColor:'color',fontSize:'font-size'};
+  const eopt={label:'text',color:'color',width:'number',style:'style',fontSize:'font-size'};
   const nodes=c.nodes.map(n=>{
     object(n,['id','text','x','y','w','h',...Object.keys(nopt)]);
     const k=id(n.id);

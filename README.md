@@ -9,8 +9,8 @@
 | Feature | How it works |
 | --- | --- |
 | **Boxes** | Add a box, type or paste its label, and drag it into position. Resize it with its corner handle or set its width and height independently. |
-| **Box styling** | Set a fill color, text color, outline color, outline thickness, and solid, dashed, or dotted outlines. |
-| **Arrows** | Drag from a box’s connector to another box, or use **Connect** and select the source and target boxes. Each arrow can have its own label, color, thickness, and line style. |
+| **Box styling** | Set fill, text color, font size, and outline color, thickness, and style. |
+| **Arrows** | Drag from a box’s connector to another box, or use **Connect** and select the source and target boxes. Each arrow can have its own label, label font size, color, thickness, and line style. |
 | **Diagram size** | Drag the right edge for width, the bottom edge for height, or the bottom-right triangle for both. You can also type **Frame width** and **Frame height** separately. Resizing saves the frame without moving the boxes. |
 | **Navigation** | Pan, zoom in or out, or use **Fit** to bring the boxes back into view. A narrow Canvas card or note keeps the frame within its available width. |
 | **Editing** | Undo and redo diagram edits. Select an item to delete just that box or arrow, or use the outer action bar to manage the entire flowchart. |
@@ -66,7 +66,7 @@ Within **Edit** mode, **Delete selected item** removes just the selected box or 
 
 ## Styling and sizing
 
-Select a box to open its inspector. It has a text field, fill/outline/text colors, line thickness and style, and individual width/height controls. Select an arrow to change its label, color, width, or dash pattern. **Reset appearance** restores the default style for that selected item without wiping its text.
+Select a box to open its inspector. It has a text field, fill/outline/text colors, line thickness and style, and individual width/height controls. Select an arrow to change its label, color, width, or dash pattern. Use **Box font size** or **Arrow label font size** to set the selected item’s text size from 8 to 72 px without changing the zoom or the frame. For longer text at larger sizes, enlarge the box with its resize handle. **Reset appearance** restores the default style for that selected item without wiping its text.
 
 To resize the diagram frame, use the **Resize frame** row above the diagram. Set the width and height in pixels, or use the right-edge, bottom-edge, and lower-right corner grips. These controls work in preview and Edit mode when the source is writable. Your dimensions are stored in the Markdown block. They don’t change box coordinates, zoom, or the size of the outer Canvas card. If the card clips the frame or limits its visible width, enlarge the outer Canvas card using Obsidian’s card resize handle. **Fit**, **+**, **−**, and **Pan** only change what you see inside the frame.
 

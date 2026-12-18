@@ -107,6 +107,32 @@ const fixture = () => {
       await boxtext.fill('Notes can be visual');
       await boxtext.press('Control+Enter');
       await p.waitForFunction(m=>window.state()[m.startsWith('canvas')&&m!=='canvas-file'?'cardText':'noteText'].includes('Notes can be visual'),mode);
+      if(mode==='canvas-unmapped' || mode==='note'){
+        const face=editor.getByRole('button',{name:'Notes can be visual',exact:true});
+        const other=editor.getByRole('button',{name:'Probability distribution',exact:true});
+        const defaultBox=await other.evaluate(el=>getComputedStyle(el).fontSize);
+        const zoom=await editor.locator('.vfc-zoom-label').textContent();
+        await face.click();
+        const font=editor.getByLabel('Box font size',{exact:true});
+        await font.fill('26');await font.press('Enter');
+        assert.equal(await face.evaluate(el=>getComputedStyle(el).fontSize),'26px');
+        assert.equal(await other.evaluate(el=>getComputedStyle(el).fontSize),defaultBox);
+        const arrow=editor.getByRole('button',{name:/Countable:.*Discrete/i});
+        // The narrow note can position a label behind another box. Select via the arrow's keyboard entry point.
+        await arrow.focus();await arrow.press('Enter');
+        const labelFont=editor.getByLabel('Arrow label font size',{exact:true});
+        await labelFont.fill('21');await labelFont.press('Enter');
+        assert.equal(await arrow.locator('.vfc-edge-label').evaluate(el=>getComputedStyle(el).fontSize),'21px');
+        assert.equal(await editor.locator('.vfc-zoom-label').textContent(),zoom);
+        await p.waitForFunction(m=>{const s=window.state()[m==='note'?'noteText':'cardText'];return /"fontSize":26/.test(s)&&/"fontSize":21/.test(s);},mode);
+        await p.evaluate(()=>window.refreshSaved());
+        assert.equal(await face.evaluate(el=>getComputedStyle(el).fontSize),'26px');
+        assert.equal(await arrow.locator('.vfc-edge-label').evaluate(el=>getComputedStyle(el).fontSize),'21px');
+        await arrow.focus();await arrow.press('Enter');
+        await editor.getByRole('button',{name:'Reset appearance'}).click();
+        await p.waitForFunction(m=>{const s=window.state()[m==='note'?'noteText':'cardText'];return /"fontSize":26/.test(s)&&!/"fontSize":21/.test(s);},mode);
+        assert.equal(await arrow.locator('.vfc-edge-label').evaluate(el=>getComputedStyle(el).fontSize),'12px');
+      }
       const fw=editor.getByLabel('Frame width',{exact:true});
       await fw.fill('620'); await fw.press('Enter');
       const fh=editor.getByLabel('Frame height',{exact:true});

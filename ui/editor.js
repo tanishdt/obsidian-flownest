@@ -345,7 +345,9 @@ function mountFlowchart(host, chart, {save, editable = true, frameEditable = edi
       if (['dashed','dotted'].includes(e.style)) line.setAttribute('stroke-dasharray',e.style==='dashed'?'9 6':'1.5 5');
       svg('polygon',g,{class:'vfc-arrow-head',points:arrowHead(path,w)});
       if (e.label) {
-        const text=svg('text',g,{class:'vfc-edge-label',x:path.mid.x,y:path.mid.y-7,'text-anchor':'middle'});
+        const offset=e.fontSize===undefined?7:Math.max(7,e.fontSize*0.35);
+        const text=svg('text',g,{class:'vfc-edge-label',x:path.mid.x,y:path.mid.y-offset,'text-anchor':'middle'});
+        if(e.fontSize!==undefined)text.style.fontSize=e.fontSize+'px';
         text.textContent=e.label;
       }
       g.addEventListener('click',event=>{event.stopPropagation();choose('edge',e.id);});
@@ -374,6 +376,7 @@ function mountFlowchart(host, chart, {save, editable = true, frameEditable = edi
         choose('node',n.id);
       },editable?'Select; double-click to edit text':'Select box');
       face.classList.add('vfc-face');face.setAttribute('data-node',n.id);
+      if(n.fontSize!==undefined)face.style.fontSize=n.fontSize+'px';
       face.addEventListener('dblclick',()=>{
         if (editable && !connect && !pan) {choose('node',n.id);focusInspector();}
       });
@@ -464,6 +467,10 @@ function mountFlowchart(host, chart, {save, editable = true, frameEditable = edi
       const el=html('input','vfc-color',lab);el.type='color';el.dataset.field=key;el.setAttribute('aria-label',name);
       trackedField(el,key,hex(item[key])||fallback,v=>hex(v)||undefined);
     };
+    const fontSize=numberField(options,isNode?'Box font size':'Arrow label font size',8,72,v=>editField(target,'fontSize',v));
+    fontSize.value=String(item.fontSize??(isNode?13:12));
+    fontSize.dataset.field='fontSize';
+    fontSize.title='Font size in pixels; does not change zoom';
     if (isNode) {
       liveColor('Fill','fill','#e5edf8');liveColor('Outline','stroke','#6584aa');liveColor('Text color','textColor','#1f3047');
       const sizeW=numberField(options,'Box width',88,580,v=>editField(target,'w',v));
@@ -477,7 +484,7 @@ function mountFlowchart(host, chart, {save, editable = true, frameEditable = edi
       select('Arrow style','style',[['solid','Solid'],['dashed','Dashed'],['dotted','Dotted']],'solid');
     }
     button(options,'Reset appearance',()=>{
-      const reset=isNode?['fill','stroke','textColor','strokeWidth','strokeStyle']:['color','width','style'];
+      const reset=isNode?['fill','stroke','textColor','strokeWidth','strokeStyle','fontSize']:['color','width','style','fontSize'];
       change(()=>reset.forEach(key=>delete item[key]));
     });
     if (fieldKey) {
