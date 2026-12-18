@@ -200,47 +200,63 @@ function mountFlowchart(host, chart, {save, editable = true, frameEditable = edi
     if (frameHeightField !== d.activeElement && frameHeightField) frameHeightField.value=String(state.height??(viewport.offsetHeight||230));
   }
   if (frameEditable) {
-    const settings=html('div','vfc-frame-settings',bar);
+    const settings=html('div','vfc-frame-settings');
+    root.insertBefore(settings,viewport);
+    settings.setAttribute('role','group');settings.setAttribute('aria-label','Resize FlowNest frame');
+    html('strong','vfc-frame-heading',settings,'Resize frame');
     frameWidthField=numberField(settings,'Frame width',240,1600,v=>change(s=>{s.width=v;},false,true));
     frameHeightField=numberField(settings,'Frame height',180,900,v=>change(s=>{s.height=v;},false,true));
-    const grip=button(viewport,'',()=>{},'Drag to resize the flowchart frame');
-    grip.classList.add('vfc-frame-grip');
-    grip.setAttribute('aria-label','Resize flowchart frame');
-    grip.addEventListener('keydown',event=>{
-      const directions={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]};
-      const delta=directions[event.key];
-      if (!delta) return;
-      event.preventDefault();const step=event.shiftKey?25:5;
-      change(s=>{
-        if(delta[0])s.width=clamp((s.width??root.offsetWidth)+delta[0]*step,240,1600);
-        if(delta[1])s.height=clamp((s.height??viewport.offsetHeight)+delta[1]*step,180,900);
-      },false,true);
-    });
-    grip.addEventListener('pointerdown',event=>{
-      if (event.button!==0 || frameDrag || destroyed) return;
-      event.preventDefault();event.stopPropagation();
-      const rect=root.getBoundingClientRect();
-      const zoomX=rect.width/(root.offsetWidth||rect.width)||1;
-      const zoomY=rect.height/(root.offsetHeight||rect.height)||1;
-      frameDrag={pointer:event.pointerId,x:event.clientX,y:event.clientY,w:root.offsetWidth,h:viewport.offsetHeight,zoomX,zoomY};
-      grip.setPointerCapture?.(event.pointerId);
-    });
-    grip.addEventListener('pointermove',event=>{
-      if (frameDrag?.pointer!==event.pointerId) return;
-      const dx=(event.clientX-frameDrag.x)/frameDrag.zoomX,dy=(event.clientY-frameDrag.y)/frameDrag.zoomY;
-      if (!frameDrag.preview && Math.hypot(dx,dy)<4) return;
-      frameDrag.preview={width:clamp(Math.round(frameDrag.w+dx),240,1600),height:clamp(Math.round(frameDrag.h+dy),180,900)};
-      frameStyle(frameDrag.preview.width,frameDrag.preview.height);
-    });
-    const frameEnd=(event,cancel=false)=>{
-      if (frameDrag?.pointer!==event.pointerId) return;
-      const preview=frameDrag.preview;frameDrag=null;
-      if (grip.hasPointerCapture?.(event.pointerId)) grip.releasePointerCapture(event.pointerId);
-      if (cancel || !preview || !change(s=>Object.assign(s,preview),false,true)) syncFrame();
-    };
-    grip.addEventListener('pointerup',event=>frameEnd(event));
-    grip.addEventListener('pointercancel',event=>frameEnd(event,true));
-    grip.addEventListener('lostpointercapture',event=>frameEnd(event,true));
+    frameWidthField.title='Width in pixels. The Canvas card or note sets the maximum visible width.';
+    frameHeightField.title='Height in pixels. Does not change diagram zoom.';
+    const grips=[
+      ['width','Resize flowchart width','Drag the right edge to resize width only'],
+      ['height','Resize flowchart height','Drag the bottom edge to resize height only'],
+      ['both','Resize flowchart frame','Drag the corner to resize width and height']
+    ];
+    for(const [axis,label,tip] of grips){
+      const grip=button(viewport,'',()=>{},tip);
+      grip.classList.add('vfc-frame-grip','vfc-frame-'+axis);
+      grip.setAttribute('aria-label',label);
+      grip.addEventListener('keydown',event=>{
+        const directions={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]};
+        const delta=directions[event.key];
+        if (!delta) return;
+        event.preventDefault();event.stopPropagation();const step=event.shiftKey?25:5;
+        change(s=>{
+          if(delta[0]&&axis!=='height')s.width=clamp((s.width??root.offsetWidth)+delta[0]*step,240,1600);
+          if(delta[1]&&axis!=='width')s.height=clamp((s.height??viewport.offsetHeight)+delta[1]*step,180,900);
+        },false,true);
+      });
+      grip.addEventListener('pointerdown',event=>{
+        if (event.button!==0 || frameDrag || destroyed) return;
+        event.preventDefault();event.stopPropagation();
+        const rect=root.getBoundingClientRect();
+        const zoomX=rect.width/(root.offsetWidth||rect.width)||1;
+        const zoomY=rect.height/(root.offsetHeight||rect.height)||1;
+        frameDrag={grip,pointer:event.pointerId,x:event.clientX,y:event.clientY,w:root.offsetWidth,h:viewport.offsetHeight,zoomX,zoomY};
+        grip.setPointerCapture?.(event.pointerId);
+      });
+      grip.addEventListener('pointermove',event=>{
+        if (frameDrag?.grip!==grip || frameDrag.pointer!==event.pointerId) return;
+        const dx=axis==='height'?0:(event.clientX-frameDrag.x)/frameDrag.zoomX;
+        const dy=axis==='width'?0:(event.clientY-frameDrag.y)/frameDrag.zoomY;
+        if (!frameDrag.preview && Math.hypot(dx,dy)<4) return;
+        frameDrag.preview={
+          ...(axis==='height'?{}:{width:clamp(Math.round(frameDrag.w+dx),240,1600)}),
+          ...(axis==='width'?{}:{height:clamp(Math.round(frameDrag.h+dy),180,900)})
+        };
+        frameStyle(frameDrag.preview.width??state.width,frameDrag.preview.height??state.height);
+      });
+      const frameEnd=(event,cancel=false)=>{
+        if (frameDrag?.grip!==grip || frameDrag.pointer!==event.pointerId) return;
+        const preview=frameDrag.preview;frameDrag=null;
+        if (grip.hasPointerCapture?.(event.pointerId)) grip.releasePointerCapture(event.pointerId);
+        if (cancel || !preview || !change(s=>Object.assign(s,preview),false,true)) syncFrame();
+      };
+      grip.addEventListener('pointerup',event=>frameEnd(event));
+      grip.addEventListener('pointercancel',event=>frameEnd(event,true));
+      grip.addEventListener('lostpointercapture',event=>frameEnd(event,true));
+    }
   }
   const panButton=button(barView,'Pan',()=>{pan=!pan;connect=false;selectedLinkFrom=null;renderSelection();updateTools();});
   panButton.setAttribute('aria-pressed','false');

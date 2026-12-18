@@ -145,33 +145,60 @@ function asTarget(editor) {
 }
 const leaves = (app,type) => (app.workspace?.getLeavesOfType?.(type)||[]).map(leaf=>leaf.view).filter(Boolean);
 const mdMode = v => (v.getMode?.()===undefined || v.getMode()==='source') && plausibleEditor(v.editor);
-function canvasCard(app, element) {
-  const card=element?.closest?.('.canvas-node');
+const cardElement = host => host?.closest?.('.canvas-node') || host?.closest?.('.canvas-node-container');
+function readNode(node) {
+  try { return node?.getData?.(); } catch { return null; }
+}
+function matchingBlock(raw, match) {
+  if(typeof raw!=='string' || !match) return false;
+  try { patch(raw,match.id,match.source,match.source); return true; }
+  catch { return false; }
+}
+function canvasCard(app, element, match, path) {
+  const card=cardElement(element);
   if(!card)return null;
-  const views=leaves(app,'canvas').filter(v=>contains(v.containerEl,card)||contains(v.contentEl,card));
+  const views=leaves(app,'canvas').filter(v=>[v.containerEl,v.contentEl,v.canvas?.wrapperEl,v.canvas?.canvasEl].some(r=>contains(r,card)));
   if(views.length!==1)return null;
-  const view=views[0], canvas=view.canvas;
+  const view=views[0],canvas=view.canvas;
   if(!canvas?.nodes?.values)return null;
-  const nodes=[...canvas.nodes.values()];
-  const exact=nodes.filter(n=>[n.nodeEl,n.containerEl,n.wrapperEl].includes(card));
-  const local=exact.length?exact:nodes.filter(n=>[n.nodeEl,n.containerEl,n.contentEl,n.wrapperEl].some(el=>contains(card,el)&&contains(el,element)));
+  const nodes=[...new Set(canvas.nodes.values())];
+  const roots=n=>[n.nodeEl,n.containerEl,n.contentEl,n.wrapperEl,n.content?.containerEl];
+  const exact=nodes.filter(n=>roots(n).includes(card));
+  const local=exact.length?exact:nodes.filter(n=>roots(n).some(el=>contains(card,el)&&contains(el,element)));
   const domId=card.getAttribute?.('data-node-id')||card.getAttribute?.('data-id');
-  const byId=domId?nodes.filter(n=>String(n.id)===domId):[];
+  const byId=domId?nodes.filter(n=>String(n.id??readNode(n)?.id)===domId):[];
   if(local.length>1 || byId.length>1 || local.length===1&&byId.length===1&&local[0]!==byId[0])return null;
-  const node=local[0]||byId[0];
-  if(!node)return null;
-  let data;try{data=node.getData?.();}catch{return null;}
-  const tagType=node.type, dataType=data?.type;
+  let node=local[0]||byId[0];
+  if(!node && !domId && typeof canvas.nodeFromEl==='function'){
+    let hit;try{hit=canvas.nodeFromEl(element)||canvas.nodeFromEl(card);}catch{}
+    if(nodes.includes(hit) && (!match || matchingBlock(readNode(hit)?.text??hit.text,match) || (readNode(hit)?.type||hit.type)==='file'))node=hit;
+  }
+  if(!node){
+    // Some Canvas renders provide neither a DOM node ID nor an identical node wrapper.
+    // Only a direct text card, in this specific Canvas view, can use the exact-fence fallback.
+    const embedded=element?.closest?.('.internal-embed,.markdown-embed');
+    if(!match || domId || contains(card,embedded) || (path && /\.md$/i.test(path)))return null;
+    const candidates=nodes.filter(n=>{
+      const data=readNode(n);
+      if ((data?.type||n.type)!=='text' || n.file || data?.file) return false;
+      const bound=roots(n).map(cardElement).filter(Boolean);
+      if(bound.some(c=>c!==card))return false;
+      return matchingBlock(typeof data?.text==='string'?data.text:n.text,match);
+    });
+    if(candidates.length!==1)return null;
+    node=candidates[0];
+  }
+  const data=readNode(node), tagType=node.type, dataType=data?.type;
   if(tagType&&dataType&&tagType!==dataType)return null;
   const ref=typeof node.file==='string'?node.file:node.file?.path, dataRef=data?.file;
   if(ref&&dataRef&&ref!==dataRef)return null;
   return {view,canvas,card,node,data,type:dataType||tagType,filePath:ref||dataRef};
 }
-function canvasOwner(app,element,path) {
-  const found=canvasCard(app,element);
-  if(!found || (path&&found.view.file?.path!==path))return null;
+function canvasOwner(app,element,path,match,found=canvasCard(app,element,match,path)) {
+  if(!found)return null;
   const {view,canvas,card,node,data,type,filePath}=found;
-  if(filePath||type&&type!=='text'||typeof canvas.requestSave!=='function')return null;
+  if(path && /\.canvas$/i.test(path) && view.file?.path && path!==view.file.path)return null;
+  if(filePath||type&&type!=='text'||typeof canvas.requestSave!=='function'||canvas.readonly===true)return null;
   if(typeof node.text==='string' && typeof node.setText==='function')return {kind:'canvas',view,canvas,card,node,storage:'text'};
   if(data?.type==='text' && typeof data.text==='string' && typeof node.setData==='function')return {kind:'canvas',view,canvas,card,node,storage:'data'};
   return null;
@@ -180,13 +207,13 @@ function singleCardEmbed(host,card,selector) {
   const embed=host.closest?.(selector);
   return embed && contains(card,embed) && !contains(card,embed.parentElement?.closest?.(selector)) ? embed : null;
 }
-function locate(app,host,path) {
+function locate(app,host,path,match) {
   const selector='.internal-embed,.markdown-embed';
   const embed=host.closest?.(selector);
   const getFile=p=>p&&(app.vault?.getAbstractFileByPath?.(p)||app.vault?.getFileByPath?.(p));
-  const file=getFile(path), card=host.closest?.('.canvas-node');
+  const file=getFile(path), card=cardElement(host);
   if(card) {
-    const found=canvasCard(app,host);
+    const found=canvasCard(app,host,match,path);
     if(!found)return null;
     const {view,canvas,node,type,filePath}=found;
     const nativeEmbed=singleCardEmbed(host,card,selector);
@@ -197,14 +224,20 @@ function locate(app,host,path) {
       if(original?.extension!=='md')return null;
       return {kind:'markdown',view,canvas,card,node,file:original,path:original.path};
     }
-    if(nativeEmbed && type==='text' && file?.extension==='md'){
+    if(nativeEmbed && type==='text'){
       const rawRef=nativeEmbed.getAttribute?.('src')||nativeEmbed.getAttribute?.('data-href');
       const link=rawRef?.split('#')[0];
-      if(!link || app.metadataCache?.getFirstLinkpathDest?.(link,view.file?.path||'')?.path!==file.path)return null;
-      return {kind:'markdown',view,canvas,card,node,file,path:file.path};
+      const linked=link && app.metadataCache?.getFirstLinkpathDest?.(link,view.file?.path||'');
+      if(link){
+        if(linked?.extension!=='md' || (file?.extension==='md' && file.path!==linked.path))return null;
+        return {kind:'markdown',view,canvas,card,node,file:linked,path:linked.path};
+      }
+      // Rendering scaffolding sometimes looks like an embed but has no link.
+      // Do not treat it as owned unless the visibly enclosing text card holds this exact fence.
+      if(!matchingBlock(typeof found.data?.text==='string'?found.data.text:node.text,match))return null;
     }
-    if(embed || file?.extension==='md' || (path && !file && !path.endsWith('.canvas')))return null;
-    return canvasOwner(app,host,path);
+    if((embed&&!nativeEmbed) || file?.extension==='md')return null;
+    return canvasOwner(app,host,path,match,found);
   }
   if(embed || file?.extension!=='md')return null;
   const views=leaves(app,'markdown').filter(v=>v.file===file||v.file?.path===path);
@@ -287,7 +320,7 @@ class VisualFlowchartPlugin extends Plugin {
     const doc=view.containerEl?.ownerDocument;
     const focus=doc?.activeElement;
     if(leaves(this.app,'markdown').includes(view)&&mdMode(view)&&view.file?.extension==='md'){
-      if(focus?.closest?.('.canvas-node,.internal-embed,.markdown-embed'))return null;
+      if(focus?.closest?.('.canvas-node,.canvas-node-container,.internal-embed,.markdown-embed'))return null;
       // Reading/Source controls do not retarget an unrelated active editor.
       return {editor:asTarget(view.editor),doc};
     }
@@ -309,11 +342,14 @@ class VisualFlowchartPlugin extends Plugin {
     let chart;
     const root=host.ownerDocument.createElement('div');root.className='visual-flowchart-host';host.appendChild(root);
     try{chart=parseChart(source);}catch(e){root.textContent='FlowNest: '+e.message;return ()=>root.remove();}
-    const app=this.app, path=ctx.sourcePath || '', owner=locate(app,host,path);
+    const app=this.app, path=ctx.sourcePath || '';
+    const currentOwner=(prior)=>locate(app,host,path,{id:chart.id,source:prior});
+    let owner=currentOwner(source);
     let expected=source, latest=chart, tail=Promise.resolve(), mounted;
-    const editable=!!owner, doc=host.ownerDocument;
-    const editKey=owner?.node||owner?.view;
+    let editable=!!owner;
+    const doc=host.ownerDocument;
     const setFor=()=>{
+      const editKey=owner?.node||owner?.view;
       if(!editKey)return null;
       let set=this.editingCharts.get(editKey);
       if(!set){set=new Set();this.editingCharts.set(editKey,set);}
@@ -328,7 +364,7 @@ class VisualFlowchartPlugin extends Plugin {
     const write=(next,action='save')=>{
       if(!editable||child.dead)return Promise.reject(Error(RO));
       const immediate=tail.then(async()=>{
-        if(child.dead||!sameOwner(owner,locate(app,host,path)))throw Error(RO);
+        if(child.dead||!sameOwner(owner,currentOwner(expected)))throw Error(RO);
         const change=raw=>patch(raw,chart.id,expected,next,action);
         if(owner.kind==='canvas'){
           const target=cmTarget(owner.card,null);
@@ -355,7 +391,7 @@ class VisualFlowchartPlugin extends Plugin {
           } else {
             if(typeof app.vault.process!=='function')throw Error(RO);
             await app.vault.process(owner.file,raw=>{
-              if(child.dead||!sameOwner(owner,locate(app,host,path))||leaves(app,'markdown').some(v=>v.file?.path===owner.path&&mdMode(v)))throw Error(RO);
+              if(child.dead||!sameOwner(owner,currentOwner(expected))||leaves(app,'markdown').some(v=>v.file?.path===owner.path&&mdMode(v)))throw Error(RO);
               return change(raw).apply();
             });
           }
@@ -406,44 +442,63 @@ class VisualFlowchartPlugin extends Plugin {
       try{mounted=mountFlowchart(body,latest,{save,frameEditable:editable,editable:inEdit});}
       catch(e){body.textContent='FlowNest: '+e.message;}
     };
-    if(editable){
-      const edit=action(inEdit?'Done':'Edit',async()=>{
-        await tail;
-        if(child.dead||!sameOwner(owner,locate(app,host,path)))throw Error(RO);
-        inEdit=!inEdit;
-        if(inEdit)setFor().add(chart.id);else setFor().delete(chart.id);
-        edit.textContent=inEdit?'Done':'Edit';render();
-      });
-      edit.classList.add('vfc-edit-action');
-    } else {
-      const original=path&&app.vault?.getAbstractFileByPath?.(path);
-      const edit=action('Edit',async()=>{
-        if(original?.extension==='md' && typeof app.workspace?.getLeaf==='function'){
-          await app.workspace.getLeaf('tab').openFile(original);
-        } else {
-          throw Error('FlowNest could not identify the source. Exit the card’s text editor, reopen the Canvas, and try Edit again.');
+    let duplicate, remove;
+    const edit=action(inEdit?'Done':'Edit',async()=>{
+      await tail;
+      if(child.dead)return;
+      let resolved=currentOwner(expected);
+      if(!owner && !resolved && cardElement(host) && doc.defaultView?.setTimeout){
+        for(let attempt=0;attempt<10 && !resolved && !child.dead;attempt++){
+          await new Promise(resolve=>doc.defaultView.setTimeout(resolve,75));
+          resolved=currentOwner(expected);
         }
-      });
-      edit.classList.add('vfc-edit-action');
-      edit.title=original?.extension==='md'?'Open the source note to edit':'Show how to reopen this Canvas card for editing';
-    }
+      }
+      if(child.dead)return;
+      if(!owner && resolved){
+        owner=resolved; editable=true;
+        duplicate.hidden=false; remove.hidden=false;
+      }
+      if(!sameOwner(owner,resolved)){
+        const original=path&&app.vault?.getAbstractFileByPath?.(path);
+        if(!owner && original?.extension==='md' && typeof app.workspace?.getLeaf==='function'){
+          await app.workspace.getLeaf('tab').openFile(original);
+          return;
+        }
+        throw Error('FlowNest cannot verify which Canvas card owns this diagram. Make sure the chart ID is unique in this Canvas and reopen the card.');
+      }
+      inEdit=!inEdit;
+      if(inEdit)setFor().add(chart.id);else setFor().delete(chart.id);
+      edit.textContent=inEdit?'Done':'Edit';render();
+    });
+    edit.classList.add('vfc-edit-action');
     action('Copy',async()=>{
       await tail;
       if(!doc.defaultView?.navigator?.clipboard?.writeText)throw Error('Clipboard access is not available in this window.');
       await doc.defaultView.navigator.clipboard.writeText(wrap(freshCopy(),'\n'));
       new Notice('Flowchart copied. Paste into any Markdown note or Canvas text card.');
     });
-    if(editable){
-      action('Duplicate',async()=>{
-        await tail;await write(freshCopy(),'duplicate');new Notice('Flowchart duplicated.');
-      });
-      action('Delete',async()=>{
-        if(!doc.defaultView?.confirm?.('Delete this flowchart? This removes only this flowchart block.'))return;
-        await write('','delete');new Notice('Flowchart deleted.');
-      });
-    }
+    duplicate=action('Duplicate',async()=>{
+      await tail;await write(freshCopy(),'duplicate');new Notice('Flowchart duplicated.');
+    });
+    remove=action('Delete',async()=>{
+      if(!doc.defaultView?.confirm?.('Delete this flowchart? This removes only this flowchart block.'))return;
+      await write('','delete');new Notice('Flowchart deleted.');
+    });
+    duplicate.hidden=remove.hidden=!editable;
+    // Canvas may attach its rendered card before registering the node in the model.
+    let ownerTimer, ownerRetries=0;
+    const reveal=()=>{
+      if(child.dead||editable)return;
+      const resolved=currentOwner(expected);
+      if(resolved){
+        owner=resolved; editable=true; duplicate.hidden=remove.hidden=false;
+        inEdit=setFor().has(chart.id);edit.textContent=inEdit?'Done':'Edit';render();
+      } else if(++ownerRetries<12) ownerTimer=doc.defaultView?.setTimeout?.(reveal,100);
+    };
     render();
+    if(!editable)ownerTimer=doc.defaultView?.setTimeout?.(reveal,50);
     return ()=>{
+      if(ownerTimer!=null)doc.defaultView?.clearTimeout?.(ownerTimer);
       for(const name of eventNames)root.removeEventListener(name,stop);
       disposeMounted();root.remove();
     };

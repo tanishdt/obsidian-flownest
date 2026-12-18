@@ -208,3 +208,26 @@
 .visual-flowchart-actions button.vfc-edit-action {
   background:var(--interactive-accent,#345fa4);color:var(--text-on-accent,#fff);
 }
+
+/* Frame dimensions are separate from zoom and remain visible in previews. */
+.vfc-frame-settings {
+  padding: 5px 8px;
+  border-bottom: 1px solid var(--vfc-rule);
+  align-items: center; gap: 4px 10px;
+}
+.vfc-frame-heading { font-size: 12px; }
+.vfc-frame-settings .vfc-field { display: inline-flex; align-items: center; gap: 4px; }
+.vfc-frame-settings .vfc-number { width: 62px; }
+.vfc-editor button.vfc-frame-width {
+  top: 50%; right: 0; bottom: auto; transform: translateY(-50%);
+  width: 20px; min-width: 20px; height: 42px; cursor: ew-resize;
+  border-radius: 6px 0 0 6px;
+}
+.vfc-editor button.vfc-frame-height {
+  left: 50%; right: auto; bottom: 0; transform: translateX(-50%);
+  width: 42px; min-width: 42px; height: 20px; min-height: 20px; cursor: ns-resize;
+  border-radius: 6px 6px 0 0;
+}
+.vfc-frame-width::before, .vfc-frame-height::before { clip-path: none; border-radius: 2px; }
+.vfc-frame-width::before { right: 8px; bottom: 11px; width: 3px; height: 20px; }
+.vfc-frame-height::before { bottom: 8px; right: 11px; width: 20px; height: 3px; }

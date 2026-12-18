@@ -45,11 +45,46 @@ test('an explicitly linked note in a Canvas text-card can edit only the linked f
   const f=fixture();
   assert.equal(locate(f.app,f.embeddedHost,f.note.path).file,f.note);
   assert.equal(locate(f.app,f.embeddedHost,f.other.path),null);
-  assert.equal(locate(f.app,f.embeddedHost,''),null);
+  assert.equal(locate(f.app,f.embeddedHost,'').file,f.note);
 });
 test('duplicate or stale blocks cannot be resized or edited',()=>{
   const block='{"v":1,"id":"same","nodes":[],"edges":[]}';
   const fence='\x60\x60\x60visual-flowchart\n'+block+'\n\x60\x60\x60';
   assert.throws(()=>patch(fence+'\n'+fence,'same',block,block),/duplicate ID/);
   assert.throws(()=>patch(fence,'same',block.replace('[]','[1]'),block),/duplicate ID/);
+});
+
+test('Canvas fallback identifies the exact text fence when the card DOM has no usable node ID',()=>{
+  const f=fixture(), body='{"v":1,"id":"target","nodes":[],"edges":[]}';
+  const block='\x60\x60\x60visual-flowchart\n'+body+'\n\x60\x60\x60';
+  f.host.parentElement.getAttribute=()=>null;
+  f.node.getData=()=>({type:'text',id:f.node.id,text:block});
+  const match={id:'target',source:body};
+  assert.equal(locate(f.app,f.host,f.canvasFile.path,match).node,f.node);
+  const foreign={id:'foreign',setData(){},getData:()=>({type:'text',id:'foreign',text:block})};
+  f.view.canvas.nodes.set('foreign',foreign);
+  assert.equal(locate(f.app,f.host,f.canvasFile.path,match),null);
+  f.view.canvas.nodes.delete('foreign');
+  assert.equal(locate(f.app,f.host,'Different.canvas',match),null);
+  assert.equal(locate(f.app,f.host,f.canvasFile.path,{...match,source:body.replace('[]','[1]')}),null);
+  assert.equal(locate(f.app,f.embeddedHost,f.canvasFile.path,match),null);
+  f.host.parentElement.getAttribute=k=>k==='data-node-id'?'different':null;
+  assert.equal(locate(f.app,f.host,f.canvasFile.path,match),null);
+});
+
+test('unlinked Canvas render scaffolding does not block an exactly verified text card',()=>{
+  const f=fixture(), body='{"v":1,"id":"target","nodes":[],"edges":[]}';
+  f.embeddedHost.parentElement.getAttribute=()=>null;
+  f.node.getData=()=>({type:'text',id:f.node.id,text:'\x60\x60\x60visual-flowchart\n'+body+'\n\x60\x60\x60'});
+  assert.equal(locate(f.app,f.embeddedHost,f.canvasFile.path,{id:'target',source:body}).node,f.node);
+  assert.equal(locate(f.app,f.embeddedHost,f.note.path,{id:'target',source:body}),null);
+});
+
+test('native Canvas hit test can resolve the model even before wrapper fields are assigned',()=>{
+  const f=fixture();
+  f.host.parentElement.getAttribute=()=>null;
+  f.view.canvas.nodeFromEl=el=>el===f.host?f.node:undefined;
+  assert.equal(locate(f.app,f.host,'').node,f.node);
+  f.view.canvas.nodeFromEl=()=>({getData:()=>f.node.getData(),setData(){}});
+  assert.equal(locate(f.app,f.host,''),null);
 });

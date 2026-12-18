@@ -11,7 +11,7 @@
 | **Boxes** | Add a box, type or paste its label, and drag it into position. Resize it with its corner handle or set its width and height independently. |
 | **Box styling** | Set a fill color, text color, outline color, outline thickness, and solid, dashed, or dotted outlines. |
 | **Arrows** | Drag from a box’s connector to another box, or use **Connect** and select the source and target boxes. Each arrow can have its own label, color, thickness, and line style. |
-| **Diagram size** | Drag the small triangle at the bottom-right of the frame, or set **Frame width** and **Frame height** separately. Frame size is saved with the diagram; resizing it doesn’t move the boxes. |
+| **Diagram size** | Drag the right edge for width, the bottom edge for height, or the bottom-right triangle for both. You can also type **Frame width** and **Frame height** separately. Resizing saves the frame without moving the boxes. |
 | **Navigation** | Pan, zoom in or out, or use **Fit** to bring the boxes back into view. A narrow Canvas card or note keeps the frame within its available width. |
 | **Editing** | Undo and redo diagram edits. Select an item to delete just that box or arrow, or use the outer action bar to manage the entire flowchart. |
 | **Reuse** | Copy a complete flowchart to another note or text card, duplicate it in place, or delete the whole flowchart without deleting the surrounding note or Canvas card. |
@@ -68,14 +68,14 @@ Within **Edit** mode, **Delete selected item** removes just the selected box or 
 
 Select a box to open its inspector. It has a text field, fill/outline/text colors, line thickness and style, and individual width/height controls. Select an arrow to change its label, color, width, or dash pattern. **Reset appearance** restores the default style for that selected item without wiping its text.
 
-To change how much space a chart occupies, use **Frame width** and **Frame height**, or drag its lower-right triangle. The width and height fields and corner grip are visible in the rendered preview when FlowNest can identify the source. The width is capped by the space available in the note or card. **Fit** changes what you see in the frame, not the saved box dimensions.
+To resize the diagram frame, use the **Resize frame** row above the diagram. Set the width and height in pixels, or use the right-edge, bottom-edge, and lower-right corner grips. These controls work in preview and Edit mode when the source is writable. Your dimensions are stored in the Markdown block. They don’t change box coordinates, zoom, or the size of the outer Canvas card. If the card clips the frame or limits its visible width, enlarge the outer Canvas card using Obsidian’s card resize handle. **Fit**, **+**, **−**, and **Pan** only change what you see inside the frame.
 
 ## Data and compatibility
 
 - Flowcharts are stored in a fenced block inside the owning Markdown note or Canvas text card. The block contains diagram data, not runnable code.
 - No web service, account, or external rendering library is needed to draw or save.
 - Copy a complete flowchart using **Copy** or **Duplicate**, rather than copying its raw block over itself, so the new copy receives its own ID.
-- If the source changed elsewhere, the block moved, or the same ID appears more than once, FlowNest refuses the edit instead of guessing which copy to write. Reopen the current source and try again.
+- Canvas text cards can be identified from the exact stored FlowNest block when the render does not expose a card ID. Source ownership is checked again on Edit and on each save. If the source changed elsewhere, moved, or remains ambiguous, FlowNest refuses the edit instead of guessing which copy to write. Reopen the current source and try again.
 - The install manifest targets Obsidian 1.6.0 or later. Narrow layouts and pointer/keyboard interactions are exercised in browser fixtures. Initial release testing does not substitute for testing every native Obsidian version, theme, or mobile device.
 - FlowNest does not convert existing Mermaid charts. It is a visual editor for its own flowchart blocks.
 
@@ -89,6 +89,8 @@ To build locally with Node.js:
 node scripts/build.cjs
 node --check main.js
 node --test adapter/*.test.cjs
+# Optional browser integration fixture (Playwright and Chromium required):
+# CHROMIUM_PATH=/path/to/chromium node qa/obsidian-fixture.cjs
 ```
 
 The build creates `main.js` and `styles.css` next to `manifest.json`. Copy these three files into the plugin folder to test the build. Please include your Obsidian version, operating system, note/card type, and steps to reproduce when reporting an issue. A sample note with fictional text is enough; don’t include private vault content.
